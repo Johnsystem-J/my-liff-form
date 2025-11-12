@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production Report</title>
+    <style>
+        body { font-family: sans-serif; padding: 15px; background-color: #f0f0f0; }
+        div { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        select, input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 5px; }
+        button { width: 100%; padding: 15px; background-color: #00c300; color: white; border: none; border-radius: 5px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        button:disabled { background-color: #aaa; }
+        #status { text-align: center; font-weight: bold; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <h2>ลงยอดการผลิตรายชั่วโมง</h2>
+    
+    <div id="userInfo">กำลังโหลดข้อมูลผู้ใช้...</div>
+    
+    <div>
+        <label for="model">Model:</label>
+        <select id="model">
+            <option value="Model-A">Model-A</option>
+            <option value="Model-B">Model-B</option>
+            <option value="Model-C">Model-C</option>
+        </select>
+    </div>
+    
+    <div>
+        <label for="line">Line:</label>
+        <select id="line">
+            <option value="Line 1">Line 1</option>
+            <option value="Line 2">Line 2</option>
+            <option value="Line 3">Line 3</option>
+        </select>
+    </div>
+    
+    <div>
+        <label for="quantity">จำนวน (ได้เท่าไหร่):</label>
+        <input type="number" id="quantity" placeholder="ใส่ตัวเลข">
+    </div>
+    
+    <button id="submitBtn">ส่งข้อมูล</button>
+    <div id="status"></div>
+
+    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+    <script>
+        // --- ตัวแปรที่คุณต้องแก้ไข ---
+        const LIFF_ID = "2008483943-Qg1GpDEA"; // 👈 1. วาง LIFF ID (จากข้อ 2) ที่นี่
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbwBXSF6x8T2hdzBq6t6Xaz9XpDLuBPmBLFSGncxCr_2LFJPZIdC9F-IHHiY07ArJduOgQ/exec"; // 👈 2. วาง URL ของ Google Apps Script (จากข้อ 1) ที่นี่
+        // -------------------------
+
+        let userProfile = null;
+
+        async function initializeLiff() {
+            try {
+                await liff.init({ liffId: LIFF_ID });
+                if (!liff.isLoggedIn()) {
+                    liff.login(); // บังคับ Login ถ้ายังไม่ Login
+                } else {
+                    userProfile = await liff.getProfile();
+                    document.getElementById("userInfo").innerText = `ผู้บันทึก: ${userProfile.displayName}`;
+                }
+            } catch (e) {
+                console.error(e);
+                document.getElementById("status").innerText = "Error loading LIFF: " + e.message;
+            }
+        }
+
+        async function handleSubmit() {
+            const submitBtn = document.getElementById("submitBtn");
+            const statusDiv = document.getElementById("status");
+
+            // 1. ดึงข้อมูลจากฟอร์ม
+            const model = document.getElementById("model").value;
+            const line = document.getElementById("line").value;
+            const quantity = document.getElementById("quantity").value;
+
+            if (!quantity) {
+                statusDiv.innerText = "กรุณาใส่จำนวน";
+                statusDiv.style.color = "red";
+                return;
+            }
+
+            // 2. ปิดปุ่มกันกดซ้ำ
+            submitBtn.disabled = true;
+            statusDiv.innerText = "กำลังส่งข้อมูล...";
+            statusDiv.style.color = "black";
+
+            // 3. เตรียมข้อมูลที่จะส่งไป GAS
+            const data = {
+                userId: userProfile.userId,
+                displayName: userProfile.displayName,
+                model: model,
+                line: line,
+                quantity: quantity
+            };
+
+            // 4. ส่งข้อมูลไป Google Apps Script (GAS)
+            try {
+                const response = await fetch(GAS_URL, {
+                    method: "POST",
+                    mode: "no-cors", // สำคัญ: ใช้ no-cors สำหรับ GAS web app
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                // 5. แจ้งผลและปิดหน้าต่าง LIFF
+                statusDiv.innerText = "บันทึกข้อมูลสำเร็จ!";
+                statusDiv.style.color = "green";
+
+                // หน่วงเวลา 1 วินาทีให้ Operator อ่านข้อความทัน
+                setTimeout(() => {
+                    liff.closeWindow(); // ปิดหน้าต่าง LIFF อัตโนมัติ
+                }, 1000);
+
+            } catch (e) {
+                statusDiv.innerText = "Error: " + e.message;
+                statusDiv.style.color = "red";
+                submitBtn.disabled = false;
+            }
+        }
+
+        // เริ่มต้นการทำงาน
+        window.onload = function() {
+            initializeLiff();
+            document.getElementById("submitBtn").addEventListener("click", handleSubmit);
+        };
+    </script>
+</body>
+</html>
